@@ -23,25 +23,35 @@ migrate_working_dir/
 # is commented out by default.
 #.vscode/
 
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
+# Flutter / Dart
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
-pubspec.lock
-**/pubspec.lock
 .pub-cache/
 .pub/
-/build/
-/coverage/
-
-# Symbolication related
-app.*.symbols
-
-# Obfuscation related
-app.*.map.json
-
-# Android Studio will place build artifacts here
+**/build/
+**/coverage/
+**/pubspec.lock
+**/doc/api/
+**/ios/Flutter/.last_build_id
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Node.js / Next.js / React
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+out/
+**/out/
+.env*.local
+
+# System & IDE
+.DS_Store
+*.log
+.idea/
+*.iml
+*.ipr
+*.iws
+

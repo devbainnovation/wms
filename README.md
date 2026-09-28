@@ -1,20 +1,40 @@
-# wms
+# Water Management System (WMS)
 
-A new Flutter project.
+Multi-platform project containing the Flutter mobile application and the Next.js admin web panel.
 
-## Getting Started
+---
 
-This project is a starting point for a Flutter application.
+## 📁 Project Structure
 
-A few resources to get you started if this is your first Flutter project:
+```text
+wms/
+├── mobile/          # 📱 Flutter Mobile App (Android & iOS)
+│   ├── android/
+│   ├── ios/
+│   ├── lib/
+│   └── pubspec.yaml
+│
+└── web-admin/       # 💻 Next.js Admin Panel (React / TypeScript / Tailwind)
+    ├── src/
+    ├── package.json
+    └── tailwind.config.ts
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+---
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 🚀 Running the Apps
 
+### 1. Mobile App (Flutter)
+```bash
+cd mobile
+flutter pub get
+flutter run
+```
 
-push notification:
-If you want, next I can set up a small “test push notification” screen button to print current FCM token and verify foreground/background delivery.
+### 2. Admin Web Panel (Next.js)
+```bash
+cd web-admin
+npm install
+npm run dev
+```
+Runs the admin web panel locally at [http://localhost:3000](http://localhost:3000).
