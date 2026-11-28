@@ -9,17 +9,21 @@ class MotorSettingArgs {
   const MotorSettingArgs({
     required this.espId,
     required this.initialComponents,
+    this.initialMotor,
   });
 
   final String espId;
   final List<CustomerDeviceComponent> initialComponents;
+  final CustomerMotorSummary? initialMotor;
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) {
       return true;
     }
-    if (other is! MotorSettingArgs || other.espId != espId) {
+    if (other is! MotorSettingArgs ||
+        other.espId != espId ||
+        other.initialMotor?.componentId != initialMotor?.componentId) {
       return false;
     }
     if (other.initialComponents.length != initialComponents.length) {
@@ -42,6 +46,7 @@ class MotorSettingArgs {
   @override
   int get hashCode => Object.hash(
     espId,
+    initialMotor?.componentId,
     Object.hashAll(
       initialComponents.map(
         (item) => Object.hash(
@@ -110,8 +115,26 @@ class MotorSettingController extends ChangeNotifier {
 
   MotorSettingState get state => _state;
 
-  CustomerDeviceComponent? get motorComponent =>
-      _findComponentByType('MOTOR') ?? _findComponentByName('motor');
+  CustomerDeviceComponent? get motorComponent {
+    final fromComponents =
+        _findComponentByType('MOTOR') ?? _findComponentByName('motor');
+    if (fromComponents != null) {
+      return fromComponents;
+    }
+    final fallback = args.initialMotor;
+    if (fallback != null && fallback.componentId.trim().isNotEmpty) {
+      return CustomerDeviceComponent(
+        componentId: fallback.componentId,
+        displayName: fallback.name.isEmpty ? 'Motor' : fallback.name,
+        installedArea: fallback.installedArea,
+        type: 'MOTOR',
+        gpioPin: 0,
+        interfaceType: fallback.interfaceType,
+        currentState: fallback.status,
+      );
+    }
+    return null;
+  }
 
   CustomerDeviceComponent? get sensorComponent =>
       _findComponentByType('SENSOR') ?? _findComponentByName('sensor');
@@ -130,7 +153,6 @@ class MotorSettingController extends ChangeNotifier {
     final needsReload =
         motorComponent == null ||
         sensorComponent == null ||
-        motorComponent.gpioPin == 0 ||
         sensorComponent.gpioPin == 0;
 
     if (!needsReload || _state.isLoadingComponents) {
@@ -199,10 +221,11 @@ class MotorSettingController extends ChangeNotifier {
   Future<String?> submit({
     required int min,
     required int max,
+    String? sensorId,
   }) async {
     final motorComponent = this.motorComponent;
-    final sensorComponent = this.sensorComponent;
-    if (motorComponent == null || sensorComponent == null) {
+    final resolvedSensorId = (sensorId ?? sensorComponent?.componentId ?? '').trim();
+    if (motorComponent == null || resolvedSensorId.isEmpty) {
       return 'Motor and sensor components are required.';
     }
 
@@ -218,7 +241,7 @@ class MotorSettingController extends ChangeNotifier {
           .updateMotorSettings(
             bearerToken: token,
             motorId: motorComponent.componentId,
-            sensorId: sensorComponent.componentId,
+            sensorId: resolvedSensorId,
             min: min,
             max: max,
           );
@@ -226,13 +249,69 @@ class MotorSettingController extends ChangeNotifier {
           ? null
           : CustomerMotorSettings(
               motorId: motorComponent.componentId,
-              sensorId: sensorComponent.componentId,
+              sensorId: resolvedSensorId,
               minLevel: min,
               maxLevel: max,
               active: _state.settings!.active,
-              syncStatus: _state.settings!.syncStatus,
+              syncStatus: 'PENDING_SYNC',
               lastSyncedAt: _state.settings!.lastSyncedAt,
+              mode: 'LEVEL',
+              linkedValveIds: const <int>[],
+              onDelaySecs: _state.settings!.onDelaySecs,
+              offLeadSecs: _state.settings!.offLeadSecs,
             );
+      _updateState(
+        _state.copyWith(
+          settings: refreshedSettings,
+          isSubmitting: false,
+        ),
+      );
+      return null;
+    } catch (error) {
+      _updateState(_state.copyWith(isSubmitting: false));
+      return error.toString();
+    }
+  }
+
+  Future<String?> submitInterlock({
+    required List<int> valveIds,
+    required int onDelaySecs,
+    required int offLeadSecs,
+  }) async {
+    final motorComponent = this.motorComponent;
+    if (motorComponent == null || motorComponent.componentId.trim().isEmpty) {
+      return 'Motor component is required.';
+    }
+
+    _updateState(_state.copyWith(isSubmitting: true));
+    try {
+      final token = await _resolveToken();
+      if (token.isEmpty) {
+        throw const ApiException('Session expired. Please login again.');
+      }
+
+      await ref
+          .read(customerDevicesServiceProvider)
+          .updateMotorInterlock(
+            bearerToken: token,
+            motorId: motorComponent.componentId,
+            valveIds: valveIds,
+            onDelaySecs: onDelaySecs,
+            offLeadSecs: offLeadSecs,
+          );
+      final refreshedSettings = CustomerMotorSettings(
+        motorId: motorComponent.componentId,
+        sensorId: '',
+        minLevel: 0,
+        maxLevel: 0,
+        active: true,
+        syncStatus: 'PENDING_SYNC',
+        lastSyncedAt: _state.settings?.lastSyncedAt ?? '',
+        mode: 'VALVE_INTERLOCK',
+        linkedValveIds: valveIds,
+        onDelaySecs: onDelaySecs,
+        offLeadSecs: offLeadSecs,
+      );
       _updateState(
         _state.copyWith(
           settings: refreshedSettings,

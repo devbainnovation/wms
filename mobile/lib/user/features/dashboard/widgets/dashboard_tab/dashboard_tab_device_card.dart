@@ -1,9 +1,15 @@
 part of 'dashboard_tab_view.dart';
 
 class _DashboardDeviceCard extends StatelessWidget {
-  const _DashboardDeviceCard({required this.device});
+  const _DashboardDeviceCard({
+    required this.device,
+    this.childNodes = const <CustomerDeviceSummary>[],
+    this.isNestedChild = false,
+  });
 
   final CustomerDeviceSummary device;
+  final List<CustomerDeviceSummary> childNodes;
+  final bool isNestedChild;
 
   @override
   Widget build(BuildContext context) {
@@ -15,6 +21,9 @@ class _DashboardDeviceCard extends StatelessWidget {
       device.createdAt,
     );
     final modeLabel = device.isOnline ? 'Online' : 'Offline';
+    final hasMotor =
+        device.motor != null ||
+        device.componentDetails.any((c) => c.type.toUpperCase() == 'MOTOR');
 
     return Material(
       color: Colors.transparent,
@@ -28,18 +37,29 @@ class _DashboardDeviceCard extends StatelessWidget {
           );
         },
         child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          padding: EdgeInsets.symmetric(
+            horizontal: isNestedChild ? 12 : 14,
+            vertical: isNestedChild ? 12 : 16,
+          ),
           decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.lightGreyText),
-            boxShadow: const [
-              BoxShadow(
-                color: AppColors.shadow,
-                blurRadius: 10,
-                offset: Offset(0, 4),
-              ),
-            ],
+            color: isNestedChild
+                ? const Color(0xFFF8FAFC)
+                : AppColors.white,
+            borderRadius: BorderRadius.circular(isNestedChild ? 14 : 18),
+            border: Border.all(
+              color: isNestedChild
+                  ? AppColors.primaryTeal.withValues(alpha: 0.35)
+                  : AppColors.lightGreyText,
+            ),
+            boxShadow: isNestedChild
+                ? const []
+                : const [
+                    BoxShadow(
+                      color: AppColors.shadow,
+                      blurRadius: 10,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,14 +71,58 @@ class _DashboardDeviceCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          displayName,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.darkText,
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                displayName,
+                                style: TextStyle(
+                                  fontSize: isNestedChild ? 15 : 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.darkText,
+                                ),
+                              ),
+                            ),
+                            if (device.isMasterGateway || device.isLoRaNode) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: device.isMasterGateway
+                                      ? AppColors.primaryTeal.withValues(alpha: 0.12)
+                                      : AppColors.blue.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  device.isMasterGateway ? 'MASTER' : 'LoRa',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: device.isMasterGateway
+                                        ? AppColors.primaryTeal
+                                        : AppColors.blue,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
+                        if (!isNestedChild &&
+                            device.isLoRaNode &&
+                            device.parentDisplayName.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Via: ${device.parentDisplayName}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.blue,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 4),
                         Row(
                           children: [
@@ -70,7 +134,9 @@ class _DashboardDeviceCard extends StatelessWidget {
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                lastUpdated,
+                                device.signalRssi != null
+                                    ? '$lastUpdated · ${device.signalRssi} dBm'
+                                    : lastUpdated,
                                 style: const TextStyle(
                                   fontSize: 13,
                                   color: AppColors.greyText,
@@ -140,17 +206,61 @@ class _DashboardDeviceCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Divider(height: 1),
-              const SizedBox(height: 14),
-              InkWell(
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => MotorSettingScreen(device: device),
-                    ),
-                  );
-                },
-                child: _MotorSection(device: device),
-              ),
+              if (device.sensors.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final sensor in device.sensors)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.blue.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppColors.blue.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.water_drop_rounded,
+                              size: 13,
+                              color: AppColors.blue,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${sensor.name.trim().isEmpty || sensor.name.trim().toLowerCase() == "sensor" ? "Tank" : sensor.name.trim()}: ${sensor.currentLevel != null ? "${sensor.currentLevel!.toStringAsFixed(0)}%" : "--"}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.darkText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              if (hasMotor) ...[
+                const SizedBox(height: 12),
+                InkWell(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => MotorSettingScreen(device: device),
+                      ),
+                    );
+                  },
+                  child: _MotorSection(device: device),
+                ),
+              ],
               const SizedBox(height: 12),
               InkWell(
                 onTap: () {
@@ -162,6 +272,35 @@ class _DashboardDeviceCard extends StatelessWidget {
                 },
                 child: _ValvesSection(device: device),
               ),
+              if (childNodes.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.sensors_rounded,
+                      size: 16,
+                      color: AppColors.primaryTeal,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Connected LoRa Nodes (${childNodes.length})',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryTeal,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                for (var i = 0; i < childNodes.length; i++) ...[
+                  _DashboardDeviceCard(
+                    device: childNodes[i],
+                    isNestedChild: true,
+                  ),
+                  if (i < childNodes.length - 1) const SizedBox(height: 8),
+                ],
+              ],
             ],
           ),
         ),

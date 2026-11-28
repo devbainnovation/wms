@@ -13,6 +13,9 @@ class DeviceDetailsScreen extends StatelessWidget {
     final sortedComponents = device.componentDetails.isNotEmpty
         ? _sortedComponentNames(device.componentDetails)
         : device.components;
+    final hasMotor =
+        device.motor != null ||
+        device.componentDetails.any((c) => c.type.toUpperCase() == 'MOTOR');
 
     return Scaffold(
       backgroundColor: AppColors.white,
@@ -54,19 +57,21 @@ class DeviceDetailsScreen extends StatelessWidget {
                       );
                     },
                   ),
-                  const Divider(height: 1, indent: 14, endIndent: 14),
-                  _settingsTile(
-                    context: context,
-                    title: 'Motor',
-                    imageAsset: AppAssets.motor,
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => MotorSettingScreen(device: device),
-                        ),
-                      );
-                    },
-                  ),
+                  if (hasMotor) ...[
+                    const Divider(height: 1, indent: 14, endIndent: 14),
+                    _settingsTile(
+                      context: context,
+                      title: 'Motor',
+                      imageAsset: AppAssets.motor,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => MotorSettingScreen(device: device),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -84,6 +89,11 @@ class DeviceDetailsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   _detailRow('ESP ID', device.espId),
+                  _detailRow('Node Type', device.nodeType),
+                  if (device.parentDisplayName.isNotEmpty)
+                    _detailRow('Parent Gateway', device.parentDisplayName),
+                  if (device.signalRssi != null)
+                    _detailRow('LoRa Signal', '${device.signalRssi} dBm'),
                   _detailRow('MAC Address', device.macAddress),
                   _detailRow('FW Version', device.fwVersion),
                   _detailRow(

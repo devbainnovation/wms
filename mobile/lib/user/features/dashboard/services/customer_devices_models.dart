@@ -5,6 +5,7 @@ class CustomerDeviceComponent {
     required this.installedArea,
     required this.type,
     required this.gpioPin,
+    this.interfaceType = '',
     this.currentState = '',
     this.stateChangedAt,
     this.active = false,
@@ -15,9 +16,38 @@ class CustomerDeviceComponent {
   final String installedArea;
   final String type;
   final int gpioPin;
+  final String interfaceType;
   final String currentState;
   final DateTime? stateChangedAt;
   final bool active;
+
+  bool get isStale => currentState.trim().toUpperCase() == 'STALE';
+}
+
+class CustomerSensorSummary {
+  const CustomerSensorSummary({
+    required this.componentId,
+    required this.name,
+    this.interfaceType = '',
+    this.currentLevel,
+    this.updatedAt = '',
+  });
+
+  final String componentId;
+  final String name;
+  final String interfaceType;
+  final double? currentLevel;
+  final String updatedAt;
+
+  factory CustomerSensorSummary.fromJson(Map<String, dynamic> json) {
+    return CustomerSensorSummary(
+      componentId: _readTextFromJson(json, const ['componentId', 'id']),
+      name: _readTextFromJson(json, const ['name', 'displayName']),
+      interfaceType: _readTextFromJson(json, const ['interfaceType']),
+      currentLevel: (json['currentLevel'] as num?)?.toDouble(),
+      updatedAt: _readTextFromJson(json, const ['updatedAt', 'levelUpdatedAt']),
+    );
+  }
 }
 
 class CustomerMotorSummary {
@@ -30,6 +60,7 @@ class CustomerMotorSummary {
     required this.startedAt,
     required this.estimatedOffAt,
     required this.lastOffAt,
+    this.interfaceType = '',
   });
 
   final String componentId;
@@ -40,8 +71,10 @@ class CustomerMotorSummary {
   final String startedAt;
   final String estimatedOffAt;
   final String lastOffAt;
+  final String interfaceType;
 
   bool get isOn => status.trim().toUpperCase() == 'ON';
+  bool get isStale => status.trim().toUpperCase() == 'STALE';
 
   factory CustomerMotorSummary.fromJson(Map<String, dynamic> json) {
     return CustomerMotorSummary(
@@ -53,6 +86,7 @@ class CustomerMotorSummary {
       startedAt: _readTextFromJson(json, const ['startedAt']),
       estimatedOffAt: _readTextFromJson(json, const ['estimatedOffAt']),
       lastOffAt: _readTextFromJson(json, const ['lastOffAt']),
+      interfaceType: _readTextFromJson(json, const ['interfaceType']),
     );
   }
 }
@@ -68,6 +102,7 @@ class CustomerValveSummary {
     required this.estimatedOffAt,
     required this.onTime,
     required this.offTime,
+    this.interfaceType = '',
   });
 
   final String componentId;
@@ -79,8 +114,10 @@ class CustomerValveSummary {
   final String estimatedOffAt;
   final String onTime;
   final String offTime;
+  final String interfaceType;
 
   bool get isOn => status.trim().toUpperCase() == 'ON';
+  bool get isStale => status.trim().toUpperCase() == 'STALE';
 
   factory CustomerValveSummary.fromJson(Map<String, dynamic> json) {
     final startedAt = _readTextFromJson(json, const ['startedAt']);
@@ -118,6 +155,7 @@ class CustomerValveSummary {
       estimatedOffAt: estimatedOffAt,
       onTime: onTime,
       offTime: offTime,
+      interfaceType: _readTextFromJson(json, const ['interfaceType']),
     );
   }
 }
@@ -281,6 +319,10 @@ class CustomerMotorSettings {
     required this.active,
     required this.syncStatus,
     required this.lastSyncedAt,
+    this.mode = 'LEVEL',
+    this.linkedValveIds = const <int>[],
+    this.onDelaySecs = 5,
+    this.offLeadSecs = 5,
   });
 
   final String motorId;
@@ -290,8 +332,22 @@ class CustomerMotorSettings {
   final bool active;
   final String syncStatus;
   final String lastSyncedAt;
+  final String mode;
+  final List<int> linkedValveIds;
+  final int onDelaySecs;
+  final int offLeadSecs;
+
+  bool get isInterlockMode => mode.trim().toUpperCase() == 'VALVE_INTERLOCK';
 
   factory CustomerMotorSettings.fromJson(Map<String, dynamic> json) {
+    final rawValves = json['linkedValveIds'];
+    final linkedValveIds = rawValves is List
+        ? rawValves
+              .map((item) => (item as num?)?.toInt())
+              .whereType<int>()
+              .toList()
+        : const <int>[];
+
     return CustomerMotorSettings(
       motorId: (json['motorId'] ?? '').toString().trim(),
       sensorId: (json['sensorId'] ?? '').toString().trim(),
@@ -300,6 +356,10 @@ class CustomerMotorSettings {
       active: json['active'] == true,
       syncStatus: (json['syncStatus'] ?? '').toString().trim(),
       lastSyncedAt: (json['lastSyncedAt'] ?? '').toString().trim(),
+      mode: (json['mode'] ?? 'LEVEL').toString().trim().toUpperCase(),
+      linkedValveIds: linkedValveIds,
+      onDelaySecs: (json['onDelaySecs'] as num?)?.toInt() ?? 5,
+      offLeadSecs: (json['offLeadSecs'] as num?)?.toInt() ?? 5,
     );
   }
 }
@@ -325,6 +385,12 @@ class CustomerDeviceSummary {
     required this.isActive,
     required this.isOnline,
     required this.batteryPercentage,
+    this.nodeType = 'STANDALONE',
+    this.parentEspId = '',
+    this.parentDisplayName = '',
+    this.signalRssi,
+    this.signalSnr,
+    this.sensors = const <CustomerSensorSummary>[],
   });
 
   final String espId;
@@ -346,6 +412,16 @@ class CustomerDeviceSummary {
   final bool isActive;
   final bool isOnline;
   final double batteryPercentage;
+  final String nodeType;
+  final String parentEspId;
+  final String parentDisplayName;
+  final int? signalRssi;
+  final double? signalSnr;
+  final List<CustomerSensorSummary> sensors;
+
+  bool get isMasterGateway =>
+      nodeType.trim().toUpperCase() == 'MASTER_GATEWAY';
+  bool get isLoRaNode => nodeType.trim().toUpperCase() == 'LORAWAN_NODE';
 
   CustomerDeviceSummary mergeWith(CustomerDeviceSummary other) {
     return CustomerDeviceSummary(
@@ -391,6 +467,18 @@ class CustomerDeviceSummary {
       isOnline: other.isOnline,
       batteryPercentage:
           other.batteryPercentage != 0 ? other.batteryPercentage : batteryPercentage,
+      nodeType: other.nodeType.trim().isNotEmpty && other.nodeType != 'STANDALONE'
+          ? other.nodeType
+          : nodeType,
+      parentEspId: other.parentEspId.trim().isNotEmpty
+          ? other.parentEspId
+          : parentEspId,
+      parentDisplayName: other.parentDisplayName.trim().isNotEmpty
+          ? other.parentDisplayName
+          : parentDisplayName,
+      signalRssi: other.signalRssi ?? signalRssi,
+      signalSnr: other.signalSnr ?? signalSnr,
+      sensors: other.sensors.isNotEmpty ? other.sensors : sensors,
     );
   }
 
@@ -470,6 +558,8 @@ class CustomerDeviceSummary {
                 installedArea: readFromMap(item, const ['installedArea']),
                 type: readFromMap(item, const ['type']),
                 gpioPin: (item['gpioPin'] as num?)?.toInt() ?? 0,
+                interfaceType: readFromMap(item, const ['interfaceType']),
+                currentState: readFromMap(item, const ['currentState', 'status']),
               );
             }
             final text = item.toString().trim();
@@ -507,14 +597,28 @@ class CustomerDeviceSummary {
           .toList();
     }
 
+    List<CustomerSensorSummary> readSensors() {
+      final raw = json['sensors'];
+      if (raw is! List) {
+        return const <CustomerSensorSummary>[];
+      }
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(CustomerSensorSummary.fromJson)
+          .toList();
+    }
+
     final componentDetails = readComponents();
     final motor = readMotor();
     final valves = readValves();
+    final sensors = readSensors();
     final hasExplicitMotorOrValves =
         json.containsKey('motor') || json.containsKey('valves');
     final resolvedIsActive = hasExplicitMotorOrValves
         ? (motor?.isOn ?? false)
         : readBool(const ['active', 'isActive']);
+
+    final rawNodeType = read(const ['nodeType']).toUpperCase();
 
     return CustomerDeviceSummary(
       espId: read(const ['espId', 'id', 'deviceId']),
@@ -541,6 +645,12 @@ class CustomerDeviceSummary {
       isActive: resolvedIsActive,
       isOnline: readBool(const ['online', 'isOnline']),
       batteryPercentage: (json['batteryPercentage'] as num?)?.toDouble() ?? 0.0,
+      nodeType: rawNodeType.isNotEmpty ? rawNodeType : 'STANDALONE',
+      parentEspId: read(const ['parentEspId']),
+      parentDisplayName: read(const ['parentDisplayName']),
+      signalRssi: (json['signalRssi'] as num?)?.toInt(),
+      signalSnr: (json['signalSnr'] as num?)?.toDouble(),
+      sensors: sensors,
     );
   }
 }

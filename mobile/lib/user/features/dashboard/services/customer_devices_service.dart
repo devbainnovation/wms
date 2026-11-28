@@ -221,6 +221,49 @@ class CustomerDevicesService {
     return response;
   }
 
+  Future<ApiResponse> updateMotorInterlock({
+    required String bearerToken,
+    required String motorId,
+    required List<int> valveIds,
+    int onDelaySecs = 5,
+    int offLeadSecs = 5,
+  }) async {
+    final parsedMotorId = int.tryParse(motorId.trim());
+    if (parsedMotorId == null || parsedMotorId <= 0) {
+      throw const ApiException('Valid Motor ID is required.');
+    }
+    if (valveIds.isEmpty || valveIds.length > 16) {
+      throw const ApiException('Select between 1 and 16 valves.');
+    }
+    if (onDelaySecs < 0 || onDelaySecs > 600) {
+      throw const ApiException('ON delay must be between 0 and 600 seconds.');
+    }
+    if (offLeadSecs < 0 || offLeadSecs > 15) {
+      throw const ApiException('OFF lead time must be between 0 and 15 seconds.');
+    }
+
+    final response = await _apiClient.put(
+      ApiEndpoints.customerMotorInterlock,
+      bearerToken: bearerToken,
+      body: <String, dynamic>{
+        'motorId': parsedMotorId,
+        'valveIds': valveIds,
+        'onDelaySecs': onDelaySecs,
+        'offLeadSecs': offLeadSecs,
+      },
+    );
+
+    if (!response.isSuccess) {
+      throw ApiException(
+        _extractMessage(response.data) ??
+            'Unable to update motor interlock settings.',
+        statusCode: response.statusCode,
+      );
+    }
+
+    return response;
+  }
+
   Future<CustomerMotorSettings> getMotorSettings({
     required String bearerToken,
     required String motorId,

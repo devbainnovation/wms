@@ -167,6 +167,28 @@ class _ValveRow extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (valve.isStale) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF3CD),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: const Color(0xFFFFCA28)),
+                        ),
+                        child: const Text(
+                          'STALE',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF996500),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(width: 8),
                     _ValveRemainingClock(
                       onTime: valve.onTime,

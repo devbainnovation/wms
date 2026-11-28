@@ -91,18 +91,58 @@ class DashboardTabView extends ConsumerWidget {
                             espId.contains(searchQuery);
                       }).toList();
 
-                      final deviceSection = filteredDevices.isEmpty
+                      final childrenByParent =
+                          <String, List<CustomerDeviceSummary>>{};
+                      final renderedIds = <String>{};
+                      for (final device in filteredDevices) {
+                        if (device.isLoRaNode &&
+                            device.parentEspId.trim().isNotEmpty) {
+                          childrenByParent
+                              .putIfAbsent(
+                                device.parentEspId.trim(),
+                                () => <CustomerDeviceSummary>[],
+                              )
+                              .add(device);
+                        }
+                      }
+
+                      final topLevelEntries =
+                          <({
+                            CustomerDeviceSummary device,
+                            List<CustomerDeviceSummary> children,
+                          })>[];
+
+                      for (final device in filteredDevices) {
+                        if (device.isLoRaNode &&
+                            device.parentEspId.trim().isNotEmpty &&
+                            filteredDevices.any(
+                              (d) => d.espId.trim() == device.parentEspId.trim(),
+                            )) {
+                          continue;
+                        }
+                        if (renderedIds.add(device.espId)) {
+                          topLevelEntries.add((
+                            device: device,
+                            children:
+                                childrenByParent[device.espId.trim()] ??
+                                const <CustomerDeviceSummary>[],
+                          ));
+                        }
+                      }
+
+                      final deviceSection = topLevelEntries.isEmpty
                           ? const [_DeviceEmptyCard()]
                           : <Widget>[
                               for (
                                 var i = 0;
-                                i < filteredDevices.length;
+                                i < topLevelEntries.length;
                                 i++
                               ) ...[
                                 _DashboardDeviceCard(
-                                  device: filteredDevices[i],
+                                  device: topLevelEntries[i].device,
+                                  childNodes: topLevelEntries[i].children,
                                 ),
-                                if (i < filteredDevices.length - 1)
+                                if (i < topLevelEntries.length - 1)
                                   const SizedBox(height: 12),
                               ],
                             ];

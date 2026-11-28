@@ -18,12 +18,17 @@ class ApiEndpoints {
   static const String customerSchedules = '/api/customer/schedules';
   static const String customerMotorSettings =
       '/api/customer/devices/motor-settings';
+  static const String customerMotorInterlock =
+      '/api/customer/devices/motor-settings/interlock';
   static const String appSchedules = '/api/app/schedules';
   static const String userProfile = '/api/user/profile';
   static const String userProfilePassword = '/api/user/profile/password';
 
   static String authLogout(String sessionId) => '/api/auth/logout/$sessionId';
   static String adminDeviceById(String id) => '/api/admin/devices/$id';
+  static String adminDeviceNodes(String masterEspId) =>
+      '/api/admin/devices/$masterEspId/nodes';
+  static String adminDeviceSync(String id) => '/api/admin/devices/$id/sync';
   static String adminDeviceSchedules(String espId) =>
       '/api/admin/devices/$espId/schedules';
   static String adminDeviceUnassign(String espId) =>

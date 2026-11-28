@@ -9,6 +9,7 @@ class _MotorSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final motor = device.motor;
     final isOn = motor?.isOn ?? false;
+    final isStale = motor?.isStale ?? false;
     final motorLocation = motor?.installedArea.trim() ?? '';
     final motorTitle = motorLocation.isEmpty
         ? 'Motor'
@@ -75,14 +76,35 @@ class _MotorSection extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 if (motor != null) ...[
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isOn ? AppColors.accentGreen : AppColors.red,
-                      fontWeight: FontWeight.w600,
+                  if (isStale)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF3CD),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: const Color(0xFFFFCA28)),
+                      ),
+                      child: const Text(
+                        'STALE (Unconfirmed)',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF996500),
+                        ),
+                      ),
+                    )
+                  else
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: isOn ? AppColors.accentGreen : AppColors.red,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
                 ],
               ],
             ),
