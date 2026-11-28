@@ -27,6 +27,11 @@ export const API_ENDPOINTS = {
   ADMIN_DEVICE_NODES: (masterEspId: string | number) => `/api/admin/devices/${masterEspId}/nodes`,
   ADMIN_DEVICE_NODE_BY_ID: (masterEspId: string | number, nodeEspId: string | number) =>
     `/api/admin/devices/${masterEspId}/nodes/${nodeEspId}`,
+  ADMIN_DEVICE_SYNC: (id: string | number) => `/api/admin/devices/${id}/sync`,
+
+  // Customer Motor Automation & Interlock
+  CUSTOMER_MOTOR_SETTINGS: '/api/customer/devices/motor-settings',
+  CUSTOMER_MOTOR_INTERLOCK: '/api/customer/devices/motor-settings/interlock',
 
   // Device Components (Valves, Sensors, Motors)
   ADMIN_DEVICE_COMPONENTS: (espId: string | number) => `/api/admin/devices/${espId}/components`,

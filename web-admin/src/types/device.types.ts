@@ -32,6 +32,8 @@ export interface AdminDeviceSummary {
   batteryPercentage?: number | null;
   lastHeartbeat?: string | null;
   componentCount?: number | null;
+  ownerId?: string | null;
+  ownerName?: string | null;
   assignedCustomerId?: string | number | null;
   assignedCustomerName?: string | null;
 }
@@ -39,7 +41,7 @@ export interface AdminDeviceSummary {
 export interface ChildNodeRequest {
   espId?: string;
   displayName: string;
-  loraDevEui: string;
+  loraDevEui?: string;
   loraShortAddress: string;
   loraFrequencyMhz?: number;
   fwVersion?: string;
@@ -64,9 +66,12 @@ export interface AdminDeviceRequest {
   networkProvider?: string;
   planExpiry?: string;
   relayBoards?: number;
+  nodeType?: DeviceNodeType;
 }
 
 export type AdminComponentType = 'VALVE' | 'SENSOR' | 'MOTOR';
+export type ComponentInterfaceType = 'LOCAL_GPIO' | 'LORAWAN';
+export type ComponentCurrentState = 'ON' | 'OFF' | 'STALE' | 'UNKNOWN';
 
 export interface AdminDeviceComponent {
   id?: string | number;
@@ -76,7 +81,11 @@ export interface AdminDeviceComponent {
   gpioPin: number;
   name: string;
   installedArea: string;
+  interfaceType?: ComponentInterfaceType;
+  currentState?: ComponentCurrentState | string;
+  mode?: string;
   active: boolean;
+  isActive?: boolean;
 }
 
 export interface AdminDeviceComponentRequest {
@@ -84,7 +93,30 @@ export interface AdminDeviceComponentRequest {
   gpioPin: number;
   name: string;
   installedArea: string;
+  interfaceType?: ComponentInterfaceType;
   active: boolean;
+  isActive?: boolean;
+}
+
+export interface MotorSettingsResponse {
+  motorId: number;
+  mode: 'LEVEL' | 'VALVE_INTERLOCK' | string;
+  sensorId?: number | null;
+  minLevel?: number | null;
+  maxLevel?: number | null;
+  linkedValveIds?: number[];
+  onDelaySecs?: number | null;
+  offLeadSecs?: number | null;
+  active?: boolean;
+  syncStatus?: string | null;
+  lastSyncedAt?: string | null;
+}
+
+export interface MotorInterlockRequest {
+  motorId: number;
+  valveIds: number[];
+  onDelaySecs?: number;
+  offLeadSecs?: number;
 }
 
 export interface AdminUnassignedDevice {

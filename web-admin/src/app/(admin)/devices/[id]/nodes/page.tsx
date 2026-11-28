@@ -77,10 +77,12 @@ export default function MasterChildNodesPage() {
     const freq = Number(formData.loraFrequencyMhz);
     const payload: ChildNodeRequest = {
       displayName: formData.displayName.trim(),
-      loraDevEui: formData.loraDevEui.trim(),
       loraShortAddress: formData.loraShortAddress.trim(),
     };
 
+    if (formData.loraDevEui.trim()) {
+      payload.loraDevEui = formData.loraDevEui.trim();
+    }
     if (!Number.isNaN(freq) && formData.loraFrequencyMhz.trim() !== '') {
       payload.loraFrequencyMhz = freq;
     }
@@ -151,12 +153,8 @@ export default function MasterChildNodesPage() {
   };
 
   const validateRequiredFields = () => {
-    if (
-      !formData.displayName.trim() ||
-      !formData.loraDevEui.trim() ||
-      !formData.loraShortAddress.trim()
-    ) {
-      toast.error('Please enter Display Name, LoRa DevEUI, and Short Address.');
+    if (!formData.displayName.trim() || !formData.loraShortAddress.trim()) {
+      toast.error('Please enter Display Name and LoRa Short Address (e.g. 0x01).');
       return false;
     }
     return true;
@@ -367,14 +365,13 @@ export default function MasterChildNodesPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
-              label="LoRa DevEUI (16-Hex)"
+              label="LoRa DevEUI (Optional)"
               placeholder="e.g. 70B3D57ED0064F12"
               value={formData.loraDevEui}
               onChange={(e) => setFormData({ ...formData, loraDevEui: e.target.value })}
-              required
             />
             <Input
-              label="LoRa Short Address"
+              label="LoRa Short Address (0x01–0x08)"
               placeholder="e.g. 0x01"
               value={formData.loraShortAddress}
               onChange={(e) => setFormData({ ...formData, loraShortAddress: e.target.value })}
@@ -428,13 +425,13 @@ export default function MasterChildNodesPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
-              label="LoRa DevEUI (16-Hex)"
+              label="LoRa DevEUI (Optional)"
+              placeholder="e.g. 70B3D57ED0064F12"
               value={formData.loraDevEui}
               onChange={(e) => setFormData({ ...formData, loraDevEui: e.target.value })}
-              required
             />
             <Input
-              label="LoRa Short Address"
+              label="LoRa Short Address (0x01–0x08)"
               value={formData.loraShortAddress}
               onChange={(e) => setFormData({ ...formData, loraShortAddress: e.target.value })}
               required

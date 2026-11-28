@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { deviceService } from '@/services/device.service';
-import { AdminDeviceSummary, AdminDeviceRequest } from '@/types/device.types';
+import { AdminDeviceSummary, AdminDeviceRequest, DeviceNodeType } from '@/types/device.types';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { Pagination } from '@/components/ui/pagination';
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,10 @@ import {
   Signal,
   Calendar,
   Radio,
+  UploadCloud,
+  Search,
+  User,
+  X,
 } from 'lucide-react';
 
 export default function DevicesPage() {
@@ -37,6 +41,9 @@ export default function DevicesPage() {
   const isUnassignedFilter = searchParams.get('filter') === 'unassigned';
   const [activeTab, setActiveTab] = useState<'all' | 'unassigned'>(isUnassignedFilter ? 'unassigned' : 'all');
   const [page, setPage] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [nodeTypeFilter, setNodeTypeFilter] = useState<'ALL' | DeviceNodeType>('ALL');
+  const [onlineFilter, setOnlineFilter] = useState<'ALL' | 'ONLINE' | 'OFFLINE'>('ALL');
 
   // Modal States
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
@@ -57,6 +64,7 @@ export default function DevicesPage() {
     networkProvider: '',
     planExpiry: '',
     relayBoards: 0,
+    nodeType: 'STANDALONE',
   });
 
   useEffect(() => {
@@ -70,6 +78,33 @@ export default function DevicesPage() {
     queryKey: ['admin-devices', activeTab, page],
     queryFn: () => (activeTab === 'unassigned' ? deviceService.getUnassignedDevices() : deviceService.getDevices(page, 15)),
   });
+
+  const filteredItems = useMemo(() => {
+    const items = data?.items ?? [];
+    const q = searchQuery.trim().toLowerCase();
+
+    return items.filter((dev) => {
+      if (nodeTypeFilter !== 'ALL' && (dev.nodeType ?? 'STANDALONE') !== nodeTypeFilter) {
+        return false;
+      }
+      const isOnline = dev.online ?? dev.isOnline ?? false;
+      if (onlineFilter === 'ONLINE' && !isOnline) return false;
+      if (onlineFilter === 'OFFLINE' && isOnline) return false;
+
+      if (!q) return true;
+      const owner = (dev.ownerName || dev.assignedCustomerName || '').toLowerCase();
+      return (
+        (dev.displayName || '').toLowerCase().includes(q) ||
+        (dev.macAddress || '').toLowerCase().includes(q) ||
+        (dev.espId || '').toLowerCase().includes(q) ||
+        owner.includes(q) ||
+        (dev.simCardNumber || '').toLowerCase().includes(q)
+      );
+    });
+  }, [data?.items, searchQuery, nodeTypeFilter, onlineFilter]);
+
+  const hasActiveFilters =
+    searchQuery.trim() !== '' || nodeTypeFilter !== 'ALL' || onlineFilter !== 'ALL';
 
   // Register Device Mutation
   const registerMutation = useMutation({
@@ -129,6 +164,17 @@ export default function DevicesPage() {
     },
   });
 
+  // Manual Full Sync Mutation
+  const syncMutation = useMutation({
+    mutationFn: (espId: string) => deviceService.syncDevice(espId),
+    onSuccess: (msg) => {
+      toast.success(msg || 'Device sync triggered successfully!');
+    },
+    onError: (error) => {
+      toast.error(getErrorMessage(error, 'Failed to sync device.'));
+    },
+  });
+
   const resetForm = () => {
     setFormData({
       macAddress: '',
@@ -141,6 +187,7 @@ export default function DevicesPage() {
       networkProvider: '',
       planExpiry: '',
       relayBoards: 0,
+      nodeType: 'STANDALONE',
     });
     setSelectedDevice(null);
   };
@@ -158,6 +205,7 @@ export default function DevicesPage() {
       networkProvider: dev.networkProvider || '',
       planExpiry: dev.planExpiry ? dev.planExpiry.split('T')[0] : '',
       relayBoards: dev.relayBoards ?? 0,
+      nodeType: dev.nodeType ?? 'STANDALONE',
     });
     setIsEditOpen(true);
   };
@@ -221,36 +269,87 @@ export default function DevicesPage() {
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex rounded-xl bg-slate-100 p-1 w-fit border border-slate-200">
-        <button
-          onClick={() => {
-            setActiveTab('all');
-            setPage(0);
-            router.replace('/devices');
-          }}
-          className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-all ${
-            activeTab === 'all'
-              ? 'bg-white text-teal-700 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          All Devices
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('unassigned');
-            setPage(0);
-            router.replace('/devices?filter=unassigned');
-          }}
-          className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-all ${
-            activeTab === 'unassigned'
-              ? 'bg-white text-teal-700 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          Unassigned Devices Pool
-        </button>
+      {/* Filter Tabs & Search / Filter Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex rounded-xl bg-slate-100 p-1 w-fit border border-slate-200">
+          <button
+            onClick={() => {
+              setActiveTab('all');
+              setPage(0);
+              router.replace('/devices');
+            }}
+            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-all ${
+              activeTab === 'all'
+                ? 'bg-white text-teal-700 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            All Devices
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('unassigned');
+              setPage(0);
+              router.replace('/devices?filter=unassigned');
+            }}
+            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-all ${
+              activeTab === 'unassigned'
+                ? 'bg-white text-teal-700 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Unassigned Devices Pool
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-64">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search name, MAC, ESP ID, owner..."
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-800 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+            />
+          </div>
+
+          <select
+            value={nodeTypeFilter}
+            onChange={(e) => setNodeTypeFilter(e.target.value as 'ALL' | DeviceNodeType)}
+            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+          >
+            <option value="ALL">All Types</option>
+            <option value="MASTER_GATEWAY">Master Gateway</option>
+            <option value="LORAWAN_NODE">LoRa Node</option>
+            <option value="STANDALONE">Standalone</option>
+          </select>
+
+          <select
+            value={onlineFilter}
+            onChange={(e) => setOnlineFilter(e.target.value as 'ALL' | 'ONLINE' | 'OFFLINE')}
+            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+          >
+            <option value="ALL">All Connectivity</option>
+            <option value="ONLINE">Online Only</option>
+            <option value="OFFLINE">Offline Only</option>
+          </select>
+
+          {hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearchQuery('');
+                setNodeTypeFilter('ALL');
+                setOnlineFilter('ALL');
+              }}
+              leftIcon={<X size={13} />}
+            >
+              Clear
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Devices Table */}
@@ -260,12 +359,19 @@ export default function DevicesPage() {
         <>
           <Table
             isLoading={isLoading}
-            isEmpty={!isLoading && (!data?.items || data.items.length === 0)}
-            emptyMessage={activeTab === 'unassigned' ? 'No unassigned devices currently.' : 'No devices found.'}
+            isEmpty={!isLoading && filteredItems.length === 0}
+            emptyMessage={
+              hasActiveFilters
+                ? 'No devices match your current search or filter criteria.'
+                : activeTab === 'unassigned'
+                ? 'No unassigned devices currently.'
+                : 'No devices found.'
+            }
           >
             <TableHeader>
               <TableRow>
                 <TableHead>Device / MAC</TableHead>
+                <TableHead>Owner</TableHead>
                 <TableHead>Firmware</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Maintenance / Expiry</TableHead>
@@ -275,10 +381,12 @@ export default function DevicesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data?.items.map((dev, index) => {
+              {filteredItems.map((dev, index) => {
                 const devId = dev.id ?? dev.deviceId ?? dev.espId ?? `dev-${index}`;
                 const isActive = dev.isActive ?? dev.active ?? true;
                 const isOnline = dev.online ?? dev.isOnline ?? false;
+                const ownerName = dev.ownerName || dev.assignedCustomerName;
+                const ownerId = dev.ownerId || dev.assignedCustomerId;
 
                 return (
                   <TableRow key={String(devId)}>
@@ -300,9 +408,50 @@ export default function DevicesPage() {
                               }`}
                             />
                           </div>
-                          <div className="font-mono text-xs text-slate-500">{dev.macAddress || 'No MAC'}</div>
+                          <div className="flex items-center gap-2 font-mono text-xs text-slate-500">
+                            <span>{dev.macAddress || dev.espId || 'No MAC'}</span>
+                            {dev.nodeType && (
+                              <Badge
+                                variant={
+                                  dev.nodeType === 'MASTER_GATEWAY'
+                                    ? 'primary'
+                                    : dev.nodeType === 'LORAWAN_NODE'
+                                    ? 'info'
+                                    : 'neutral'
+                                }
+                                size="sm"
+                              >
+                                {dev.nodeType === 'MASTER_GATEWAY'
+                                  ? 'Master'
+                                  : dev.nodeType === 'LORAWAN_NODE'
+                                  ? 'LoRa Node'
+                                  : 'Standalone'}
+                              </Badge>
+                            )}
+                          </div>
                         </div>
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      {ownerName ? (
+                        ownerId ? (
+                          <button
+                            onClick={() => router.push(`/customers/${ownerId}/devices`)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 hover:text-teal-700 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors"
+                            title="View Customer Devices"
+                          >
+                            <User size={12} className="text-teal-600" />
+                            <span>{ownerName}</span>
+                          </button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                            <User size={12} className="text-teal-600" />
+                            {ownerName}
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-xs text-slate-400 italic">Unassigned</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <span className="font-mono text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
@@ -355,6 +504,20 @@ export default function DevicesPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {dev.nodeType !== 'LORAWAN_NODE' && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              const espId = dev.espId || String(dev.deviceId || dev.id);
+                              if (espId) syncMutation.mutate(espId);
+                            }}
+                            disabled={syncMutation.isPending}
+                            title="Sync Circuit & Rules to Device"
+                          >
+                            <UploadCloud size={15} className="text-cyan-600 hover:text-cyan-800" />
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -500,6 +663,34 @@ export default function DevicesPage() {
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="w-full space-y-1.5">
+              <label
+                htmlFor="reg_node_type"
+                className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
+              >
+                Node Type (Optional)
+              </label>
+              <select
+                id="reg_node_type"
+                value={formData.nodeType ?? 'STANDALONE'}
+                onChange={(e) =>
+                  setFormData({ ...formData, nodeType: e.target.value as DeviceNodeType })
+                }
+                className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 shadow-sm transition-colors focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              >
+                <option value="STANDALONE">STANDALONE (Single ESP32)</option>
+                <option value="MASTER_GATEWAY">MASTER_GATEWAY (LoRa Master)</option>
+              </select>
+            </div>
+            <Input
+              label="SIM Plan Expiry (Optional)"
+              type="date"
+              value={formData.planExpiry || ''}
+              onChange={(e) => setFormData({ ...formData, planExpiry: e.target.value })}
+            />
+          </div>
+
           <div className="flex items-center gap-2 pt-2">
             <input
               type="checkbox"
@@ -612,6 +803,36 @@ export default function DevicesPage() {
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {formData.nodeType !== 'LORAWAN_NODE' && (
+              <div className="w-full space-y-1.5">
+                <label
+                  htmlFor="edit_node_type"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
+                >
+                  Node Type (Optional)
+                </label>
+                <select
+                  id="edit_node_type"
+                  value={formData.nodeType ?? 'STANDALONE'}
+                  onChange={(e) =>
+                    setFormData({ ...formData, nodeType: e.target.value as DeviceNodeType })
+                  }
+                  className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 shadow-sm transition-colors focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                >
+                  <option value="STANDALONE">STANDALONE (Single ESP32)</option>
+                  <option value="MASTER_GATEWAY">MASTER_GATEWAY (LoRa Master)</option>
+                </select>
+              </div>
+            )}
+            <Input
+              label="SIM Plan Expiry (Optional)"
+              type="date"
+              value={formData.planExpiry || ''}
+              onChange={(e) => setFormData({ ...formData, planExpiry: e.target.value })}
+            />
           </div>
 
           <div className="flex items-center gap-2 pt-2">

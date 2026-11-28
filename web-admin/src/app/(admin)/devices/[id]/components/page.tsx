@@ -8,6 +8,8 @@ import {
   AdminDeviceComponent,
   AdminDeviceComponentRequest,
   AdminComponentType,
+  ComponentInterfaceType,
+  MotorInterlockRequest,
 } from '@/types/device.types';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -29,6 +31,7 @@ import {
   Zap,
   MapPin,
   RefreshCw,
+  GitMerge,
 } from 'lucide-react';
 
 export default function DeviceComponentsPage() {
@@ -40,13 +43,19 @@ export default function DeviceComponentsPage() {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isInterlockOpen, setIsInterlockOpen] = useState(false);
   const [selectedComponent, setSelectedComponent] = useState<AdminDeviceComponent | null>(null);
+  const [interlockMotor, setInterlockMotor] = useState<AdminDeviceComponent | null>(null);
+  const [interlockValveIds, setInterlockValveIds] = useState<number[]>([]);
+  const [onDelaySecs, setOnDelaySecs] = useState<number>(5);
+  const [offLeadSecs, setOffLeadSecs] = useState<number>(5);
 
   const [formData, setFormData] = useState<AdminDeviceComponentRequest>({
     type: 'VALVE',
-    gpioPin: 2,
+    gpioPin: 1,
     name: '',
     installedArea: '',
+    interfaceType: undefined,
     active: true,
   });
 
@@ -103,9 +112,10 @@ export default function DeviceComponentsPage() {
   const resetForm = () => {
     setFormData({
       type: 'VALVE',
-      gpioPin: 2,
+      gpioPin: 1,
       name: '',
       installedArea: '',
+      interfaceType: undefined,
       active: true,
     });
     setSelectedComponent(null);
@@ -118,9 +128,63 @@ export default function DeviceComponentsPage() {
       gpioPin: comp.gpioPin,
       name: comp.name || '',
       installedArea: comp.installedArea || '',
-      active: comp.active,
+      interfaceType: comp.interfaceType,
+      active: comp.active ?? comp.isActive ?? true,
     });
     setIsEditOpen(true);
+  };
+
+  const selectedMotorId = interlockMotor
+    ? Number(interlockMotor.componentId ?? interlockMotor.compId ?? interlockMotor.id)
+    : null;
+
+  const { data: motorSettings, isLoading: isLoadingMotorSettings } = useQuery({
+    queryKey: ['admin-motor-settings', selectedMotorId],
+    queryFn: () => deviceService.getMotorSettings(selectedMotorId!),
+    enabled: isInterlockOpen && Boolean(selectedMotorId),
+  });
+
+  React.useEffect(() => {
+    if (motorSettings && isInterlockOpen) {
+      setInterlockValveIds(motorSettings.linkedValveIds ?? []);
+      setOnDelaySecs(motorSettings.onDelaySecs ?? 5);
+      setOffLeadSecs(motorSettings.offLeadSecs ?? 5);
+    }
+  }, [motorSettings, isInterlockOpen]);
+
+  const interlockMutation = useMutation({
+    mutationFn: (payload: MotorInterlockRequest) => deviceService.updateMotorInterlock(payload),
+    onSuccess: (msg) => {
+      toast.success(msg || 'Motor interlock settings updated!');
+      setIsInterlockOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['admin-motor-settings', selectedMotorId] });
+    },
+    onError: (error) => {
+      toast.error(getErrorMessage(error, 'Failed to update motor interlock settings.'));
+    },
+  });
+
+  const handleOpenInterlock = (comp: AdminDeviceComponent) => {
+    setInterlockMotor(comp);
+    setInterlockValveIds([]);
+    setOnDelaySecs(5);
+    setOffLeadSecs(5);
+    setIsInterlockOpen(true);
+  };
+
+  const handleInterlockSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMotorId) return;
+    if (interlockValveIds.length === 0 || interlockValveIds.length > 16) {
+      toast.error('Please select between 1 and 16 valves to interlock.');
+      return;
+    }
+    interlockMutation.mutate({
+      motorId: selectedMotorId,
+      valveIds: interlockValveIds,
+      onDelaySecs,
+      offLeadSecs,
+    });
   };
 
   const handleAddSubmit = (e: React.FormEvent) => {
@@ -219,7 +283,9 @@ export default function DeviceComponentsPage() {
             <TableRow>
               <TableHead>Type</TableHead>
               <TableHead>Component Name</TableHead>
-              <TableHead>GPIO Pin</TableHead>
+              <TableHead>GPIO / Channel</TableHead>
+              <TableHead>Interface</TableHead>
+              <TableHead>Live State</TableHead>
               <TableHead>Installed Area</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Actions</TableHead>
@@ -232,6 +298,8 @@ export default function DeviceComponentsPage() {
                 comp.compId ??
                 comp.componentId ??
                 (comp.gpioPin !== undefined ? `gpio-${comp.gpioPin}` : `comp-${index}`);
+              const isCompActive = comp.active ?? comp.isActive ?? true;
+              const liveState = (comp.currentState || 'UNKNOWN').toUpperCase();
 
               return (
                 <TableRow key={String(compId)}>
@@ -253,8 +321,30 @@ export default function DeviceComponentsPage() {
                   </TableCell>
                   <TableCell>
                     <span className="font-mono text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md">
-                      GPIO {comp.gpioPin}
+                      Pin {comp.gpioPin}
                     </span>
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={comp.interfaceType === 'LORAWAN' ? 'info' : 'neutral'}
+                      size="sm"
+                    >
+                      {comp.interfaceType || 'LOCAL_GPIO'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        liveState === 'ON'
+                          ? 'success'
+                          : liveState === 'STALE'
+                          ? 'warning'
+                          : 'neutral'
+                      }
+                      size="sm"
+                    >
+                      {liveState}
+                    </Badge>
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1.5 text-xs text-slate-600">
@@ -263,12 +353,23 @@ export default function DeviceComponentsPage() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={comp.active ? 'success' : 'danger'}>
-                      {comp.active ? 'Active' : 'Inactive'}
+                    <Badge variant={isCompActive ? 'success' : 'danger'}>
+                      {isCompActive ? 'Active' : 'Inactive'}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1.5">
+                      {comp.type === 'MOTOR' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenInterlock(comp)}
+                          leftIcon={<GitMerge size={13} className="text-amber-600" />}
+                          title="Configure Valve Interlock"
+                        >
+                          Interlock
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="icon"
@@ -305,19 +406,43 @@ export default function DeviceComponentsPage() {
         description="Map a valve relay, tank sensor, or motor to an ESP GPIO pin."
       >
         <form onSubmit={handleAddSubmit} className="space-y-4">
-          <div className="space-y-1.5 text-left">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-              Component Type <span className="text-rose-500">*</span>
-            </label>
-            <select
-              value={formData.type}
-              onChange={(e) => setFormData({ ...formData, type: e.target.value as AdminComponentType })}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-            >
-              <option value="VALVE">VALVE (Solenoid / Motorized Actuator)</option>
-              <option value="SENSOR">SENSOR (Ultrasonic Tank / Flow Meter)</option>
-              <option value="MOTOR">MOTOR (Borewell / Booster Pump)</option>
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5 text-left">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
+                Component Type <span className="text-rose-500">*</span>
+              </label>
+              <select
+                value={formData.type}
+                onChange={(e) => setFormData({ ...formData, type: e.target.value as AdminComponentType })}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              >
+                <option value="VALVE">VALVE (Solenoid / Motorized Actuator)</option>
+                <option value="SENSOR">SENSOR (Ultrasonic Tank / Flow Meter)</option>
+                <option value="MOTOR">MOTOR (Borewell / Booster Pump)</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5 text-left">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
+                Interface Type (Optional)
+              </label>
+              <select
+                value={formData.interfaceType ?? ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    interfaceType: e.target.value
+                      ? (e.target.value as ComponentInterfaceType)
+                      : undefined,
+                  })
+                }
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              >
+                <option value="">Auto (Default by Device)</option>
+                <option value="LOCAL_GPIO">LOCAL_GPIO (Master / Standalone)</option>
+                <option value="LORAWAN">LORAWAN (Remote LoRa Node)</option>
+              </select>
+            </div>
           </div>
 
           <Input
@@ -328,16 +453,21 @@ export default function DeviceComponentsPage() {
             required
           />
 
-          <Input
-            label="GPIO Pin Number"
-            type="number"
-            min={0}
-            max={40}
-            placeholder="e.g. 4"
-            value={formData.gpioPin}
-            onChange={(e) => setFormData({ ...formData, gpioPin: Number(e.target.value) })}
-            required
-          />
+          <div className="space-y-1">
+            <Input
+              label="GPIO / Channel Pin Number"
+              type="number"
+              min={0}
+              max={255}
+              placeholder="e.g. 1 (or 0 for Master Motor, 101/102 for Sensor)"
+              value={formData.gpioPin}
+              onChange={(e) => setFormData({ ...formData, gpioPin: Number(e.target.value) })}
+              required
+            />
+            <p className="text-[11px] text-slate-500">
+              Master: Motor pin 0, Valves 1–70, Sensor pin 101. LoRa Node: Outputs 1–32, Sensors 101–102.
+            </p>
+          </div>
 
           <Input
             label="Installation Area / Sector"
@@ -380,19 +510,43 @@ export default function DeviceComponentsPage() {
         description="Modify component settings or GPIO assignment."
       >
         <form onSubmit={handleEditSubmit} className="space-y-4">
-          <div className="space-y-1.5 text-left">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-              Component Type
-            </label>
-            <select
-              value={formData.type}
-              onChange={(e) => setFormData({ ...formData, type: e.target.value as AdminComponentType })}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-            >
-              <option value="VALVE">VALVE (Solenoid / Actuator)</option>
-              <option value="SENSOR">SENSOR (Ultrasonic Tank / Flow)</option>
-              <option value="MOTOR">MOTOR (Borewell / Booster Pump)</option>
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5 text-left">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
+                Component Type
+              </label>
+              <select
+                value={formData.type}
+                onChange={(e) => setFormData({ ...formData, type: e.target.value as AdminComponentType })}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              >
+                <option value="VALVE">VALVE (Solenoid / Actuator)</option>
+                <option value="SENSOR">SENSOR (Ultrasonic Tank / Flow)</option>
+                <option value="MOTOR">MOTOR (Borewell / Booster Pump)</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5 text-left">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
+                Interface Type (Optional)
+              </label>
+              <select
+                value={formData.interfaceType ?? ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    interfaceType: e.target.value
+                      ? (e.target.value as ComponentInterfaceType)
+                      : undefined,
+                  })
+                }
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              >
+                <option value="">Auto (Default by Device)</option>
+                <option value="LOCAL_GPIO">LOCAL_GPIO (Master / Standalone)</option>
+                <option value="LORAWAN">LORAWAN (Remote LoRa Node)</option>
+              </select>
+            </div>
           </div>
 
           <Input
@@ -402,15 +556,20 @@ export default function DeviceComponentsPage() {
             required
           />
 
-          <Input
-            label="GPIO Pin Number"
-            type="number"
-            min={0}
-            max={40}
-            value={formData.gpioPin}
-            onChange={(e) => setFormData({ ...formData, gpioPin: Number(e.target.value) })}
-            required
-          />
+          <div className="space-y-1">
+            <Input
+              label="GPIO / Channel Pin Number"
+              type="number"
+              min={0}
+              max={255}
+              value={formData.gpioPin}
+              onChange={(e) => setFormData({ ...formData, gpioPin: Number(e.target.value) })}
+              required
+            />
+            <p className="text-[11px] text-slate-500">
+              Master: Motor pin 0, Valves 1–70, Sensor pin 101. LoRa Node: Outputs 1–32, Sensors 101–102.
+            </p>
+          </div>
 
           <Input
             label="Installation Area"
@@ -438,6 +597,115 @@ export default function DeviceComponentsPage() {
             </Button>
             <Button type="submit" isLoading={updateMutation.isPending}>
               Save Changes
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* MOTOR VALVE INTERLOCK MODAL */}
+      <Modal
+        isOpen={isInterlockOpen}
+        onClose={() => setIsInterlockOpen(false)}
+        title="Motor Valve Interlock Sequencing"
+        description={`Configure hydraulic safety interlock for ${interlockMotor?.name || 'Motor'}.`}
+        maxWidth="lg"
+      >
+        <form onSubmit={handleInterlockSubmit} className="space-y-4">
+          {isLoadingMotorSettings ? (
+            <div className="py-6 text-center text-sm text-slate-500">
+              Loading current motor automation settings...
+            </div>
+          ) : (
+            <>
+              {motorSettings && (
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Active Mode:{' '}
+                    <span className="font-bold text-slate-900">{motorSettings.mode || 'NONE'}</span>
+                  </span>
+                  {motorSettings.syncStatus && (
+                    <Badge
+                      variant={motorSettings.syncStatus === 'SYNCED' ? 'success' : 'warning'}
+                      size="sm"
+                    >
+                      {motorSettings.syncStatus}
+                    </Badge>
+                  )}
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
+                  Linked Valves (1–16) <span className="text-rose-500">*</span>
+                </label>
+                <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                  {components?.filter((c) => c.type === 'VALVE').length ? (
+                    components
+                      .filter((c) => c.type === 'VALVE')
+                      .map((valve) => {
+                        const vId = Number(valve.componentId ?? valve.compId ?? valve.id);
+                        const checked = interlockValveIds.includes(vId);
+                        return (
+                          <label
+                            key={vId}
+                            className="flex items-center justify-between px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  setInterlockValveIds((prev) =>
+                                    checked ? prev.filter((id) => id !== vId) : [...prev, vId]
+                                  )
+                                }
+                                className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                              />
+                              <span className="font-medium text-slate-800">{valve.name}</span>
+                            </div>
+                            <span className="font-mono text-xs text-slate-400">
+                              Pin {valve.gpioPin} · ID {vId}
+                            </span>
+                          </label>
+                        );
+                      })
+                  ) : (
+                    <div className="p-4 text-center text-xs text-slate-500">
+                      No valves configured on this device.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="ON Delay (Seconds, 0–600)"
+                  type="number"
+                  min={0}
+                  max={600}
+                  value={onDelaySecs}
+                  onChange={(e) => setOnDelaySecs(Number(e.target.value))}
+                  required
+                />
+                <Input
+                  label="OFF Lead Time (Seconds, 0–15)"
+                  type="number"
+                  min={0}
+                  max={15}
+                  value={offLeadSecs}
+                  onChange={(e) => setOffLeadSecs(Number(e.target.value))}
+                  required
+                />
+              </div>
+            </>
+          )}
+
+          <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
+            <Button type="button" variant="outline" onClick={() => setIsInterlockOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" isLoading={interlockMutation.isPending}>
+              Save Interlock
             </Button>
           </div>
         </form>

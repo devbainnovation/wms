@@ -7,6 +7,8 @@ import {
   AdminDeviceComponent,
   AdminDeviceComponentRequest,
   ChildNodeRequest,
+  MotorSettingsResponse,
+  MotorInterlockRequest,
 } from '@/types/device.types';
 
 /**
@@ -112,7 +114,10 @@ export const deviceService = {
    * Adds a new component to a device.
    */
   async addComponent(espId: string | number, payload: AdminDeviceComponentRequest): Promise<void> {
-    await apiClient.post(API_ENDPOINTS.ADMIN_DEVICE_COMPONENTS(espId), payload);
+    await apiClient.post(API_ENDPOINTS.ADMIN_DEVICE_COMPONENTS(espId), {
+      ...payload,
+      isActive: payload.isActive ?? payload.active,
+    });
   },
 
   /**
@@ -123,7 +128,10 @@ export const deviceService = {
     compId: string | number,
     payload: AdminDeviceComponentRequest
   ): Promise<void> {
-    await apiClient.put(API_ENDPOINTS.ADMIN_DEVICE_COMPONENT_BY_ID(espId, compId), payload);
+    await apiClient.put(API_ENDPOINTS.ADMIN_DEVICE_COMPONENT_BY_ID(espId, compId), {
+      ...payload,
+      isActive: payload.isActive ?? payload.active,
+    });
   },
 
   /**
@@ -177,5 +185,37 @@ export const deviceService = {
    */
   async deleteChildNode(masterEspId: string | number, nodeEspId: string | number): Promise<void> {
     await apiClient.delete(API_ENDPOINTS.ADMIN_DEVICE_NODE_BY_ID(masterEspId, nodeEspId));
+  },
+
+  /**
+   * Triggers a manual full circuit/schedule/automation sync to a device.
+   */
+  async syncDevice(id: string | number): Promise<string> {
+    const response = await apiClient.post(API_ENDPOINTS.ADMIN_DEVICE_SYNC(id));
+    if (typeof response.data === 'string') return response.data;
+    return response.data?.message || 'Device sync triggered successfully.';
+  },
+
+  // ---------------------------------------------------------------------------
+  // MOTOR AUTOMATION & VALVE INTERLOCK
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Retrieves active motor automation settings (LEVEL or VALVE_INTERLOCK).
+   */
+  async getMotorSettings(motorId: string | number): Promise<MotorSettingsResponse> {
+    const response = await apiClient.get(API_ENDPOINTS.CUSTOMER_MOTOR_SETTINGS, {
+      params: { motorId },
+    });
+    return response.data as MotorSettingsResponse;
+  },
+
+  /**
+   * Configures motor-valve interlock sequencing rules.
+   */
+  async updateMotorInterlock(payload: MotorInterlockRequest): Promise<string> {
+    const response = await apiClient.put(API_ENDPOINTS.CUSTOMER_MOTOR_INTERLOCK, payload);
+    if (typeof response.data === 'string') return response.data;
+    return response.data?.message || 'Motor interlock settings updated.';
   },
 };
