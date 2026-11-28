@@ -189,8 +189,14 @@ export const customerService = {
   /**
    * Assigns devices to a customer.
    */
-  async assignDevices(customerId: string | number, payload: { deviceIds?: (string | number)[]; espIds?: string[] }): Promise<void> {
-    await apiClient.post(API_ENDPOINTS.ADMIN_CUSTOMER_DEVICES(customerId), payload);
+  async assignDevices(
+    customerId: string | number,
+    payload: { userId?: string | number; espUnitIds: string[] }
+  ): Promise<void> {
+    await apiClient.post(API_ENDPOINTS.ADMIN_CUSTOMER_DEVICES(customerId), {
+      userId: payload.userId ?? String(customerId),
+      espUnitIds: payload.espUnitIds,
+    });
   },
 
   /**

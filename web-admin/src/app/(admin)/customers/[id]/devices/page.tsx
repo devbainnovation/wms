@@ -54,8 +54,8 @@ export default function CustomerDevicesPage() {
 
   // Assign Devices Mutation
   const assignMutation = useMutation({
-    mutationFn: (espIds: string[]) =>
-      customerService.assignDevices(customerId, { espIds }),
+    mutationFn: (espUnitIds: string[]) =>
+      customerService.assignDevices(customerId, { userId: customerId, espUnitIds }),
     onSuccess: () => {
       toast.success('Devices assigned successfully!');
       setIsAssignOpen(false);

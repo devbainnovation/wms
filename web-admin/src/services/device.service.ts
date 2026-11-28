@@ -6,6 +6,7 @@ import {
   AdminDeviceRequest,
   AdminDeviceComponent,
   AdminDeviceComponentRequest,
+  ChildNodeRequest,
 } from '@/types/device.types';
 
 /**
@@ -130,5 +131,51 @@ export const deviceService = {
    */
   async deleteComponent(espId: string | number, compId: string | number): Promise<void> {
     await apiClient.delete(API_ENDPOINTS.ADMIN_DEVICE_COMPONENT_BY_ID(espId, compId));
+  },
+
+  // ---------------------------------------------------------------------------
+  // LORA CHILD NODES (UNDER MASTER GATEWAY)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Lists all child LoRa nodes paired under a Master Gateway.
+   */
+  async getChildNodes(masterEspId: string | number): Promise<AdminDeviceSummary[]> {
+    const response = await apiClient.get(API_ENDPOINTS.ADMIN_DEVICE_NODES(masterEspId));
+    const data = response.data;
+    return (Array.isArray(data) ? data : data?.content || data?.items || []) as AdminDeviceSummary[];
+  },
+
+  /**
+   * Pairs a new child LoRa node under a Master Gateway.
+   */
+  async registerChildNode(
+    masterEspId: string | number,
+    payload: ChildNodeRequest
+  ): Promise<AdminDeviceSummary> {
+    const response = await apiClient.post(API_ENDPOINTS.ADMIN_DEVICE_NODES(masterEspId), payload);
+    return response.data as AdminDeviceSummary;
+  },
+
+  /**
+   * Updates a paired child LoRa node.
+   */
+  async updateChildNode(
+    masterEspId: string | number,
+    nodeEspId: string | number,
+    payload: ChildNodeRequest
+  ): Promise<AdminDeviceSummary> {
+    const response = await apiClient.put(
+      API_ENDPOINTS.ADMIN_DEVICE_NODE_BY_ID(masterEspId, nodeEspId),
+      payload
+    );
+    return response.data as AdminDeviceSummary;
+  },
+
+  /**
+   * Deletes / unpairs a child LoRa node from a Master Gateway.
+   */
+  async deleteChildNode(masterEspId: string | number, nodeEspId: string | number): Promise<void> {
+    await apiClient.delete(API_ENDPOINTS.ADMIN_DEVICE_NODE_BY_ID(masterEspId, nodeEspId));
   },
 };

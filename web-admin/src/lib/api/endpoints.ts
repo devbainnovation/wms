@@ -24,6 +24,9 @@ export const API_ENDPOINTS = {
   ADMIN_UNASSIGNED_DEVICES: '/api/admin/devices/unassigned',
   ADMIN_DEVICE_SCHEDULES_RESET: (espId: string) => `/api/admin/devices/${espId}/schedules`,
   ADMIN_DEVICE_UNASSIGN: (espId: string) => `/api/admin/devices/${espId}/unassign`,
+  ADMIN_DEVICE_NODES: (masterEspId: string | number) => `/api/admin/devices/${masterEspId}/nodes`,
+  ADMIN_DEVICE_NODE_BY_ID: (masterEspId: string | number, nodeEspId: string | number) =>
+    `/api/admin/devices/${masterEspId}/nodes/${nodeEspId}`,
 
   // Device Components (Valves, Sensors, Motors)
   ADMIN_DEVICE_COMPONENTS: (espId: string | number) => `/api/admin/devices/${espId}/components`,

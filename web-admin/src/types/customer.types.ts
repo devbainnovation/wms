@@ -88,6 +88,6 @@ export interface AdminCustomerAssignedDevicePageResult {
 }
 
 export interface AssignDevicesRequest {
-  deviceIds?: (string | number)[];
-  espIds?: string[];
+  userId: string | number;
+  espUnitIds: string[];
 }

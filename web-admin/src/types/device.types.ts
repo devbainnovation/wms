@@ -2,6 +2,8 @@
  * Hardware Device & Component Types
  */
 
+export type DeviceNodeType = 'STANDALONE' | 'MASTER_GATEWAY' | 'LORAWAN_NODE';
+
 export interface AdminDeviceSummary {
   id: string | number;
   espId?: string;
@@ -16,8 +18,31 @@ export interface AdminDeviceSummary {
   simCardNumber?: string | null;
   networkProvider?: string | null;
   planExpiry?: string | null;
+  relayBoards?: number | null;
+  nodeType?: DeviceNodeType;
+  parentEspId?: string | null;
+  parentDisplayName?: string | null;
+  loraDevEui?: string | null;
+  loraShortAddress?: string | null;
+  loraFrequencyMhz?: number | null;
+  online?: boolean;
+  isOnline?: boolean;
+  signalRssi?: number | null;
+  signalSnr?: number | null;
+  batteryPercentage?: number | null;
+  lastHeartbeat?: string | null;
+  componentCount?: number | null;
   assignedCustomerId?: string | number | null;
   assignedCustomerName?: string | null;
+}
+
+export interface ChildNodeRequest {
+  espId?: string;
+  displayName: string;
+  loraDevEui: string;
+  loraShortAddress: string;
+  loraFrequencyMhz?: number;
+  fwVersion?: string;
 }
 
 export interface AdminDevicePageResult {
@@ -38,6 +63,7 @@ export interface AdminDeviceRequest {
   simCardNumber?: string;
   networkProvider?: string;
   planExpiry?: string;
+  relayBoards?: number;
 }
 
 export type AdminComponentType = 'VALVE' | 'SENSOR' | 'MOTOR';

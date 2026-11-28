@@ -26,6 +26,7 @@ import {
   RefreshCw,
   Signal,
   Calendar,
+  Radio,
 } from 'lucide-react';
 
 export default function DevicesPage() {
@@ -55,6 +56,7 @@ export default function DevicesPage() {
     simCardNumber: '',
     networkProvider: '',
     planExpiry: '',
+    relayBoards: 0,
   });
 
   useEffect(() => {
@@ -138,6 +140,7 @@ export default function DevicesPage() {
       simCardNumber: '',
       networkProvider: '',
       planExpiry: '',
+      relayBoards: 0,
     });
     setSelectedDevice(null);
   };
@@ -154,6 +157,7 @@ export default function DevicesPage() {
       simCardNumber: dev.simCardNumber || '',
       networkProvider: dev.networkProvider || '',
       planExpiry: dev.planExpiry ? dev.planExpiry.split('T')[0] : '',
+      relayBoards: dev.relayBoards ?? 0,
     });
     setIsEditOpen(true);
   };
@@ -274,6 +278,7 @@ export default function DevicesPage() {
               {data?.items.map((dev, index) => {
                 const devId = dev.id ?? dev.deviceId ?? dev.espId ?? `dev-${index}`;
                 const isActive = dev.isActive ?? dev.active ?? true;
+                const isOnline = dev.online ?? dev.isOnline ?? false;
 
                 return (
                   <TableRow key={String(devId)}>
@@ -283,7 +288,18 @@ export default function DevicesPage() {
                           <Cpu size={16} />
                         </div>
                         <div>
-                          <div className="font-bold text-slate-900">{dev.displayName}</div>
+                          <div className="flex items-center gap-2 font-bold text-slate-900">
+                            <span>{dev.displayName}</span>
+                            <span
+                              title={isOnline ? 'Online' : 'Offline'}
+                              aria-label={isOnline ? 'Online' : 'Offline'}
+                              className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${
+                                isOnline
+                                  ? 'bg-emerald-500 ring-2 ring-emerald-200'
+                                  : 'bg-rose-500 ring-2 ring-rose-200'
+                              }`}
+                            />
+                          </div>
                           <div className="font-mono text-xs text-slate-500">{dev.macAddress || 'No MAC'}</div>
                         </div>
                       </div>
@@ -316,14 +332,26 @@ export default function DevicesPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => router.push(`/devices/${dev.espId || devId}/components`)}
-                        leftIcon={<Sliders size={14} className="text-teal-600" />}
-                      >
-                        Valves / Sensors
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => router.push(`/devices/${dev.espId || devId}/components`)}
+                          leftIcon={<Sliders size={14} className="text-teal-600" />}
+                        >
+                          Valves / Sensors
+                        </Button>
+                        {dev.nodeType !== 'LORAWAN_NODE' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => router.push(`/devices/${dev.espId || devId}/nodes`)}
+                            leftIcon={<Radio size={14} className="text-cyan-600" />}
+                          >
+                            LoRa Nodes
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1.5">
@@ -436,12 +464,41 @@ export default function DevicesPage() {
             />
           </div>
 
-          <Input
-            label="SIM Card / ICCID Number (Optional)"
-            placeholder="e.g. 8991876543210987654"
-            value={formData.simCardNumber || ''}
-            onChange={(e) => setFormData({ ...formData, simCardNumber: e.target.value })}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="SIM Card / ICCID Number (Optional)"
+              placeholder="e.g. 8991876543210987654"
+              value={formData.simCardNumber || ''}
+              onChange={(e) => setFormData({ ...formData, simCardNumber: e.target.value })}
+            />
+            <div className="w-full space-y-1.5">
+              <label
+                htmlFor="reg_relay_boards"
+                className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
+              >
+                Relay Boards (Optional)
+              </label>
+              <select
+                id="reg_relay_boards"
+                value={formData.relayBoards ?? 0}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    relayBoards: Number(e.target.value),
+                  })
+                }
+                className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 shadow-sm transition-colors focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              >
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((count) => (
+                  <option key={count} value={count}>
+                    {count === 0
+                      ? '0 (None)'
+                      : `${count} ${count === 1 ? 'Board' : 'Boards'} (${count * 10} Local Valves)`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
           <div className="flex items-center gap-2 pt-2">
             <input
@@ -522,11 +579,40 @@ export default function DevicesPage() {
             />
           </div>
 
-          <Input
-            label="SIM Card Number"
-            value={formData.simCardNumber || ''}
-            onChange={(e) => setFormData({ ...formData, simCardNumber: e.target.value })}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="SIM Card Number"
+              value={formData.simCardNumber || ''}
+              onChange={(e) => setFormData({ ...formData, simCardNumber: e.target.value })}
+            />
+            <div className="w-full space-y-1.5">
+              <label
+                htmlFor="edit_relay_boards"
+                className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
+              >
+                Relay Boards (Optional)
+              </label>
+              <select
+                id="edit_relay_boards"
+                value={formData.relayBoards ?? 0}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    relayBoards: Number(e.target.value),
+                  })
+                }
+                className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 shadow-sm transition-colors focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              >
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((count) => (
+                  <option key={count} value={count}>
+                    {count === 0
+                      ? '0 (None)'
+                      : `${count} ${count === 1 ? 'Board' : 'Boards'} (${count * 10} Local Valves)`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
           <div className="flex items-center gap-2 pt-2">
             <input
