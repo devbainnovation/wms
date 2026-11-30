@@ -8,12 +8,17 @@ import { X } from 'lucide-react';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
 
   return (
     <AuthGuard>
       <div className="flex min-h-screen bg-slate-50 text-slate-900">
-        {/* Desktop Sidebar (Fixed Left) */}
-        <div className="hidden lg:flex lg:shrink-0">
+        {/* Desktop Sidebar (Collapsible) */}
+        <div
+          className={`hidden lg:flex lg:shrink-0 transition-all duration-200 overflow-hidden ${
+            desktopSidebarOpen ? 'lg:w-64' : 'lg:w-0'
+          }`}
+        >
           <Sidebar />
         </div>
 
@@ -40,7 +45,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Main Content Area */}
         <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
-          <Topbar onMobileMenuToggle={() => setMobileMenuOpen(true)} />
+          <Topbar
+            onMobileMenuToggle={() => setMobileMenuOpen(true)}
+            desktopSidebarOpen={desktopSidebarOpen}
+            onDesktopSidebarToggle={() => setDesktopSidebarOpen((prev) => !prev)}
+          />
           <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
             <div className="mx-auto max-w-7xl">{children}</div>
           </main>

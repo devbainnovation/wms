@@ -24,6 +24,7 @@ import {
   User,
   Activity,
   Cpu,
+  ChevronDown,
 } from 'lucide-react';
 
 export default function TriggerLogsPage() {
@@ -166,33 +167,45 @@ export default function TriggerLogsPage() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
                 Trigger Mode
               </label>
-              <select
-                value={filters.triggerType || ''}
-                onChange={(e) => setFilters({ ...filters, triggerType: e.target.value as TriggerType | '' })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-              >
-                <option value="">All Modes</option>
-                <option value="MANUAL">Manual Toggle</option>
-                <option value="SCHEDULED">Scheduled Timer</option>
-                <option value="AUTO">Auto Smart</option>
-                <option value="AUTO_CUTOFF">Auto Cut-Off</option>
-              </select>
+              <div className="relative">
+                <select
+                  value={filters.triggerType || ''}
+                  onChange={(e) => setFilters({ ...filters, triggerType: e.target.value as TriggerType | '' })}
+                  className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                >
+                  <option value="">All Modes</option>
+                  <option value="MANUAL">Manual Toggle</option>
+                  <option value="SCHEDULED">Scheduled Timer</option>
+                  <option value="AUTO">Auto Smart</option>
+                  <option value="AUTO_CUTOFF">Auto Cut-Off</option>
+                </select>
+                <ChevronDown
+                  size={15}
+                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5 text-left">
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
                 Component Type
               </label>
-              <select
-                value={filters.componentType || ''}
-                onChange={(e) => setFilters({ ...filters, componentType: e.target.value as AdminComponentType | '' })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-              >
-                <option value="">All Components</option>
-                <option value="VALVE">Valve</option>
-                <option value="SENSOR">Sensor</option>
-                <option value="MOTOR">Motor / Pump</option>
-              </select>
+              <div className="relative">
+                <select
+                  value={filters.componentType || ''}
+                  onChange={(e) => setFilters({ ...filters, componentType: e.target.value as AdminComponentType | '' })}
+                  className="h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-3.5 pr-9 text-sm text-slate-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                >
+                  <option value="">All Components</option>
+                  <option value="VALVE">Valve</option>
+                  <option value="SENSOR">Sensor</option>
+                  <option value="MOTOR">Motor / Pump</option>
+                </select>
+                <ChevronDown
+                  size={15}
+                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+              </div>
             </div>
 
             <Input

@@ -37,6 +37,10 @@ migrate_working_dir/
 /android/app/debug
 /android/app/profile
 /android/app/release
+mobile/android/release/
+mobile/android/app/debug/
+mobile/android/app/profile/
+mobile/android/app/release/
 
 # Node.js / Next.js / React
 node_modules/

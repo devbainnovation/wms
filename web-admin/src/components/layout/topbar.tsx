@@ -3,16 +3,22 @@
 import React from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
-import { Menu, ShieldCheck, Droplets, Bell } from 'lucide-react';
+import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { ADMIN_NAVIGATION_ITEMS } from '@/config/navigation.config';
 
 interface TopbarProps {
   onMobileMenuToggle: () => void;
+  desktopSidebarOpen?: boolean;
+  onDesktopSidebarToggle?: () => void;
 }
 
-export function Topbar({ onMobileMenuToggle }: TopbarProps) {
+export function Topbar({
+  onMobileMenuToggle,
+  desktopSidebarOpen = true,
+  onDesktopSidebarToggle,
+}: TopbarProps) {
   const pathname = usePathname();
-  const { session, isSuperAdmin } = useAuth();
+  const { session } = useAuth();
 
   // Find matching section label
   const currentNav = ADMIN_NAVIGATION_ITEMS.find(
@@ -21,7 +27,7 @@ export function Topbar({ onMobileMenuToggle }: TopbarProps) {
 
   return (
     <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200/80 bg-white/80 px-4 sm:px-6 backdrop-blur-md shadow-xs">
-      {/* Left: Mobile Toggle & Breadcrumb */}
+      {/* Left: Mobile & Desktop Menu Toggles + Breadcrumb */}
       <div className="flex items-center gap-3">
         <button
           onClick={onMobileMenuToggle}
@@ -30,6 +36,17 @@ export function Topbar({ onMobileMenuToggle }: TopbarProps) {
         >
           <Menu size={20} />
         </button>
+
+        {onDesktopSidebarToggle && (
+          <button
+            onClick={onDesktopSidebarToggle}
+            className="hidden lg:inline-flex rounded-xl p-2 text-slate-600 hover:bg-slate-100 hover:text-teal-700 transition-colors"
+            aria-label={desktopSidebarOpen ? 'Hide menu' : 'Show menu'}
+            title={desktopSidebarOpen ? 'Hide menu' : 'Show menu'}
+          >
+            {desktopSidebarOpen ? <PanelLeftClose size={20} /> : <PanelLeftOpen size={20} />}
+          </button>
+        )}
 
         <div>
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">

@@ -231,8 +231,14 @@ export default function DeviceComponentsPage() {
           <Button
             variant="outline"
             size="icon"
-            onClick={() => router.push('/devices')}
-            title="Back to Devices"
+            onClick={() => {
+              if (window.history.length > 1) {
+                router.back();
+              } else {
+                router.push('/devices');
+              }
+            }}
+            title="Go Back"
           >
             <ArrowLeft size={18} />
           </Button>

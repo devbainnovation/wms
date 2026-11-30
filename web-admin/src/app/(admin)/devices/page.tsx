@@ -31,6 +31,8 @@ import {
   Search,
   User,
   X,
+  ChevronDown,
+  Copy,
 } from 'lucide-react';
 
 export default function DevicesPage() {
@@ -105,6 +107,15 @@ export default function DevicesPage() {
 
   const hasActiveFilters =
     searchQuery.trim() !== '' || nodeTypeFilter !== 'ALL' || onlineFilter !== 'ALL';
+
+  const handleCopy = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(`${label} copied: ${value}`);
+    } catch {
+      toast.error(`Failed to copy ${label}.`);
+    }
+  };
 
   // Register Device Mutation
   const registerMutation = useMutation({
@@ -314,26 +325,38 @@ export default function DevicesPage() {
             />
           </div>
 
-          <select
-            value={nodeTypeFilter}
-            onChange={(e) => setNodeTypeFilter(e.target.value as 'ALL' | DeviceNodeType)}
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-          >
-            <option value="ALL">All Types</option>
-            <option value="MASTER_GATEWAY">Master Gateway</option>
-            <option value="LORAWAN_NODE">LoRa Node</option>
-            <option value="STANDALONE">Standalone</option>
-          </select>
+          <div className="relative">
+            <select
+              value={nodeTypeFilter}
+              onChange={(e) => setNodeTypeFilter(e.target.value as 'ALL' | DeviceNodeType)}
+              className="h-9 appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-8 text-xs font-medium text-slate-700 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+            >
+              <option value="ALL">All Types</option>
+              <option value="MASTER_GATEWAY">Master Gateway</option>
+              <option value="LORAWAN_NODE">LoRa Node</option>
+              <option value="STANDALONE">Standalone</option>
+            </select>
+            <ChevronDown
+              size={14}
+              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+          </div>
 
-          <select
-            value={onlineFilter}
-            onChange={(e) => setOnlineFilter(e.target.value as 'ALL' | 'ONLINE' | 'OFFLINE')}
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-          >
-            <option value="ALL">All Connectivity</option>
-            <option value="ONLINE">Online Only</option>
-            <option value="OFFLINE">Offline Only</option>
-          </select>
+          <div className="relative">
+            <select
+              value={onlineFilter}
+              onChange={(e) => setOnlineFilter(e.target.value as 'ALL' | 'ONLINE' | 'OFFLINE')}
+              className="h-9 appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-8 text-xs font-medium text-slate-700 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+            >
+              <option value="ALL">All Connectivity</option>
+              <option value="ONLINE">Online Only</option>
+              <option value="OFFLINE">Offline Only</option>
+            </select>
+            <ChevronDown
+              size={14}
+              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+          </div>
 
           {hasActiveFilters && (
             <Button
@@ -407,9 +430,6 @@ export default function DevicesPage() {
                                   : 'bg-rose-500 ring-2 ring-rose-200'
                               }`}
                             />
-                          </div>
-                          <div className="flex items-center gap-2 font-mono text-xs text-slate-500">
-                            <span>{dev.macAddress || dev.espId || 'No MAC'}</span>
                             {dev.nodeType && (
                               <Badge
                                 variant={
@@ -427,6 +447,40 @@ export default function DevicesPage() {
                                   ? 'LoRa Node'
                                   : 'Standalone'}
                               </Badge>
+                            )}
+                          </div>
+                          <div className="mt-1 flex flex-col gap-0.5 font-mono text-[11px] text-slate-500">
+                            {dev.espId && (
+                              <div className="flex items-center gap-1.5">
+                                <span>
+                                  ESP: <span className="font-semibold text-slate-700">{dev.espId}</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopy('ESP ID', dev.espId!)}
+                                  className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-teal-600 transition-colors"
+                                  title="Copy ESP ID"
+                                  aria-label="Copy ESP ID"
+                                >
+                                  <Copy size={11} />
+                                </button>
+                              </div>
+                            )}
+                            {dev.macAddress && (
+                              <div className="flex items-center gap-1.5">
+                                <span>
+                                  MAC: <span className="text-slate-600">{dev.macAddress}</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopy('MAC Address', dev.macAddress)}
+                                  className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-teal-600 transition-colors"
+                                  title="Copy MAC Address"
+                                  aria-label="Copy MAC Address"
+                                >
+                                  <Copy size={11} />
+                                </button>
+                              </div>
                             )}
                           </div>
                         </div>
