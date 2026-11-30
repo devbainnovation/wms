@@ -9,10 +9,12 @@ class _ValvesSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final valves = device.valves;
     final activeValves = valves.where((v) => v.isOn).toList();
+    final staleValves = valves.where((v) => v.isStale).toList();
     final activeValveCount = activeValves.length;
+    final hasStaleValves = staleValves.isNotEmpty;
     final valveNames = activeValves.map((v) => v.name).join(', ');
 
-    final showAllValvesOff = device.allValvesOff;
+    final showAllValvesOff = device.allValvesOff && !hasStaleValves;
     final expandKey = device.espId.isNotEmpty
         ? device.espId
         : device.displayName;
@@ -59,13 +61,18 @@ class _ValvesSection extends ConsumerWidget {
                           Text(
                             showAllValvesOff
                                 ? 'All valves are off'
-                                : '$valveNames valve${activeValveCount == 1 ? '' : 's'} on',
+                                : activeValveCount > 0
+                                ? '$valveNames valve${activeValveCount == 1 ? '' : 's'} on'
+                                : 'Valve states unconfirmed (STALE)',
                             style: TextStyle(
                               fontSize: 13,
                               color: showAllValvesOff
                                   ? AppColors.red
-                                  : AppColors.accentGreen,
-                              fontWeight: showAllValvesOff
+                                  : activeValveCount > 0
+                                  ? AppColors.accentGreen
+                                  : const Color(0xFF996500),
+                              fontWeight:
+                                  showAllValvesOff || activeValveCount == 0
                                   ? FontWeight.w600
                                   : FontWeight.w500,
                             ),
