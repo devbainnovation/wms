@@ -199,7 +199,7 @@ class _WebSplashScreen extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
                   child: Text(
-                    'Digital Water Management System',
+                    'Digital Water Supply System',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: AppColors.primaryTeal,

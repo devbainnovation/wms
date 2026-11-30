@@ -53,7 +53,7 @@ export function Topbar({
             {currentNav?.label || 'Overview'}
           </h2>
           <p className="text-xs text-slate-500 hidden sm:block">
-            {currentNav?.description || 'Water Management System Administration'}
+            {currentNav?.description || 'Water Supply System Administration'}
           </p>
         </div>
       </div>

@@ -23,7 +23,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-teal-500/20 text-teal-400 border border-teal-500/30 mb-4 shadow-xl shadow-teal-500/10">
           <Droplets size={32} className="animate-bounce" />
         </div>
-        <h3 className="text-lg font-bold text-slate-100">Digital Water Management System</h3>
+        <h3 className="text-lg font-bold text-slate-100">Digital Water Supply System</h3>
         <p className="text-xs text-teal-400 mt-1 mb-6">Restoring secure session...</p>
         <Spinner size={28} />
       </div>

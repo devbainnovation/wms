@@ -12,7 +12,7 @@ export const ENV = {
   /**
    * Application Display Name.
    */
-  APP_NAME: process.env.NEXT_PUBLIC_APP_NAME || 'Digital Water Management System',
+  APP_NAME: process.env.NEXT_PUBLIC_APP_NAME || 'Digital Water Supply System',
 
   /**
    * Request Timeout in Milliseconds (60s default).

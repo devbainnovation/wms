@@ -1,4 +1,4 @@
-# Water Management System (WMS)
+# Digital Water Supply System (WMS)
 
 Multi-platform project containing the Flutter mobile application and the Next.js admin web panel.
 
